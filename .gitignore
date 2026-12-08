@@ -1,0 +1,32 @@
+# Local screenshots (kept out of git as requested)
+screenshots/
+**/screenshots/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Node / JS / Web frameworks
+node_modules/
+dist/
+build/
+.next/
+.nuxt/
+.angular/
+.vite/
+coverage/
+*.log
+npm-debug.log*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
