@@ -13,6 +13,7 @@ const userSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
+      match: [/^\S+@\S+\.\S+$/, 'Please provide a valid email address'],
     },
     password: {
       type: String,
@@ -23,10 +24,14 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Phone number is required'],
       trim: true,
+      match: [/^\d{10}$/, 'Phone number must be a 10-digit pattern'],
     },
     role: {
       type: String,
-      enum: ['patient', 'doctor', 'admin'],
+      enum: {
+        values: ['patient', 'doctor', 'admin'],
+        message: 'Role must be patient, doctor, or admin',
+      },
       default: 'patient',
     },
   },

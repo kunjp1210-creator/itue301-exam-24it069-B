@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const express = require('express');
 const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
@@ -6,6 +7,17 @@ const authorize = require('../middleware/authorize');
 const validateAppointment = require('../middleware/validateAppointment');
 
 const router = express.Router();
+
+const NEXT_STATUS_MAP = {
+  booked: 'checked-in',
+  'checked-in': 'in-consultation',
+  'in-consultation': 'completed',
+};
+
+function generateAppointmentNo() {
+  const randomDigits = crypto.randomInt(100, 1000);
+  return `MS${Date.now()}${randomDigits}`;
+}
 
 // POST /api/v1/appointments (Patient)
 router.post(
@@ -16,8 +28,9 @@ router.post(
   async (req, res, next) => {
     try {
       const { doctorId, date, timeSlot, visitType } = req.validatedAppointment;
-      const doctor = await Doctor.findById(doctorId);
 
+      // (a) Verify doctor exists and is available
+      const doctor = await Doctor.findById(doctorId);
       if (!doctor || !doctor.isAvailable) {
         return res.status(400).json({
           success: false,
@@ -25,13 +38,31 @@ router.post(
         });
       }
 
+      // (b) Check for double-booked non-cancelled slot
+      const clashingAppointment = await Appointment.findOne({
+        doctorId,
+        date,
+        timeSlot,
+        status: { $ne: 'cancelled' },
+      });
+      if (clashingAppointment) {
+        return res.status(409).json({
+          success: false,
+          message:
+            'This doctor already has an active appointment for the selected date and time slot.',
+        });
+      }
+
+      // (c) Compute fee on the server, ignoring any client-supplied fee
       const fee =
         visitType === 'video'
           ? Math.round(doctor.consultationFee * 0.8)
           : doctor.consultationFee;
 
-      const appointmentNo = `MS${Date.now()}${Math.floor(100 + Math.random() * 900)}`;
+      // (d) Generate a unique appointmentNo
+      const appointmentNo = generateAppointmentNo();
 
+      // (e) Save and return 201
       const appointment = await Appointment.create({
         appointmentNo,
         patientId: req.user.id,
@@ -42,6 +73,8 @@ router.post(
         fee,
         status: 'booked',
       });
+
+      await appointment.populate('doctorId', 'name specialization');
 
       return res.status(201).json({
         success: true,
@@ -87,6 +120,13 @@ router.patch('/:id/cancel', authGuard, async (req, res, next) => {
       });
     }
 
+    if (appointment.status !== 'booked') {
+      return res.status(400).json({
+        success: false,
+        message: `Only 'booked' appointments can be cancelled (current status: '${appointment.status}').`,
+      });
+    }
+
     appointment.status = 'cancelled';
     await appointment.save();
     await appointment.populate('doctorId', 'name specialization');
@@ -100,7 +140,7 @@ router.patch('/:id/cancel', authGuard, async (req, res, next) => {
   }
 });
 
-// PATCH /api/v1/appointments/:id/status (Doctor)
+// PATCH /api/v1/appointments/:id/status (Doctor - forward-only transitions)
 router.patch(
   '/:id/status',
   authGuard,
@@ -115,22 +155,25 @@ router.patch(
         });
       }
 
-      const nextStatusMap = {
-        booked: 'checked-in',
-        'checked-in': 'in-consultation',
-        'in-consultation': 'completed',
-      };
-
-      const expectedNext = nextStatusMap[appointment.status];
-      if (!expectedNext) {
+      const expectedNextStatus = NEXT_STATUS_MAP[appointment.status];
+      if (!expectedNextStatus) {
         return res.status(400).json({
           success: false,
           message: `Cannot advance appointment from status '${appointment.status}'.`,
         });
       }
 
-      appointment.status = expectedNext;
+      const requestedStatus = req.body?.status;
+      if (requestedStatus !== undefined && requestedStatus !== expectedNextStatus) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid status transition from '${appointment.status}' to '${requestedStatus}'. Next valid status is '${expectedNextStatus}'.`,
+        });
+      }
+
+      appointment.status = expectedNextStatus;
       await appointment.save();
+      await appointment.populate('doctorId', 'name specialization');
 
       return res.status(200).json({
         success: true,

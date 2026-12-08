@@ -21,8 +21,13 @@ npm run dev
 cd backend
 cp .env.example .env   # configure MONGO_URI, JWT_SECRET, PORT
 npm install
+npm run seed           # seeds 4 doctors (1 unavailable) + sample doctor/patient users
 npm start              # or: node server.js
 ```
+
+### MongoDB Setup
+1. Start local MongoDB (`mongod` / Homebrew `brew services start mongodb-community`) or use a MongoDB Atlas connection string in `backend/.env` as `MONGO_URI`.
+2. Run `npm --prefix backend run seed` to populate the `doctors` collection (including an unavailable doctor `Dr. Rohan Shah`) and create the doctor (`doctor@medislot.in` / `Doctor@123`) and patient (`patient@medislot.in` / `Patient@123`) accounts.
 
 ---
 
