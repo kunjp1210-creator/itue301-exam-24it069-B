@@ -1,7 +1,12 @@
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function DoctorPanel() {
   const { user, role } = useAuth();
+
+  if (role !== 'doctor') {
+    return <Navigate to="/my-appointments" replace />;
+  }
 
   return (
     <section className="page-section">
@@ -13,8 +18,9 @@ export default function DoctorPanel() {
         <div className="placeholder-box">
           <h2>Patient Visit Status Updates</h2>
           <p>
-            Status transition controls (booked → checked-in → in-consultation →
-            completed) and doctor availability toggles will appear here.
+            Use this workspace to manage daily appointments and advance patient
+            statuses along the visit lifecycle: booked → checked-in →
+            in-consultation → completed.
           </p>
         </div>
       </div>
