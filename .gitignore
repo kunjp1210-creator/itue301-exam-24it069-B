@@ -1,4 +1,4 @@
-# Local screenshots (kept out of git as requested)
+# Local screenshots (kept out of git)
 screenshots/
 **/screenshots/
 
@@ -10,23 +10,20 @@ Thumbs.db
 
 # Node / JS / Web frameworks
 node_modules/
+**/node_modules/
 dist/
+**/dist/
 build/
 .next/
-.nuxt/
-.angular/
 .vite/
 coverage/
 *.log
 npm-debug.log*
 
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-
-# Environment & secrets
+# Environment & secrets (commit .env.example, never .env)
 .env
-.env.local
-.env.*.local
+**/.env
+.env.*
+**/.env.*
+!.env.example
+!**/.env.example
